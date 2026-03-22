@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giáo Viên Thao Tác Mẫu - Đo Góc Thông Minh</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        /* Tăng chiều cao của workspace để thoải mái kéo thả */
+        .workspace { position: relative; overflow: hidden; touch-action: none; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 30px 30px; height: 1100px; }
+        .protractor-container { position: absolute; z-index: 50; }
+        .rotate-handle:hover { background-color: #f3f4f6; transform: scale(1.1); transition: transform 0.2s; }
+        .angle-container { position: absolute; z-index: 10; width: 400px; height: 400px; display: flex; justify-content: center; align-items: center; }
+        
+        /* Hiệu ứng sáng lên khi đo đúng */
+        .result-box { transition: all 0.3s ease; }
+        .result-active { background-color: #ecfdf5; border-color: #10b981; color: #047857; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4); transform: scale(1.05); }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col p-2 md:p-4 pb-32">
+
+    <!-- Khu vực tương tác chính (rất cao để kéo thước) -->
+    <div id="workspace" class="workspace bg-white border-4 border-gray-300 rounded-xl w-full relative shadow-inner flex-grow">
+        
+        <!-- Góc xOy (Góc bất kỳ) được đẩy lùi xuống để có nhiều khoảng trống phía trên -->
+        <div id="angle-0-container" class="angle-container" style="top: 350px; left: calc(50% - 200px);"></div>
+
+        <!-- Thước đo góc (Ban đầu nằm ở dưới cùng) -->
+        <div id="drag-container" class="protractor-container" style="left: 50%; top: 850px; transform: translate(-50%, -50%); width: 500px; height: 250px;">
+            <div id="rotate-container" style="position: relative; width: 500px; height: 250px; transform-origin: 250px 250px; transform: rotate(0deg);">
+                <!-- Nút Xoay -->
+                <div id="rotate-handle" class="rotate-handle absolute" style="top: -50px; left: 225px; width: 50px; height: 50px; background: white; border-radius: 50%; border: 3px solid #2563eb; cursor: grab; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.2); font-size: 24px; color: #2563eb; user-select: none;">
+                    ↻
+                </div>
+                <!-- Thân thước -->
+                <div id="protractor-body" style="cursor: grab; width: 100%; height: 100%;">
+                    <!-- SVG thước đo sẽ được chèn ở đây -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thanh công cụ điều khiển (Đã chuyển xuống dưới) -->
+    <div class="bg-white/95 backdrop-blur-sm rounded-xl shadow-2xl p-4 flex flex-col lg:flex-row justify-between items-center gap-4 z-50 fixed bottom-4 left-4 right-4 md:left-8 md:right-8 border-2 border-slate-200">
+        <h1 class="text-2xl font-bold text-blue-700">Thao Tác Mẫu: Đo Góc</h1>
+        
+        <!-- Các ô hiển thị kết quả -->
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-gray-700 text-lg">Góc xOy:</span>
+                <div id="result-0" class="result-box w-20 h-12 flex justify-center items-center border-2 border-gray-300 rounded-lg text-gray-400 font-bold bg-gray-50 text-2xl">?</div>
+                
+                <!-- Nút Ẩn/Hiện số đo -->
+                <button id="btn-toggle-view" onclick="toggleViewMode()" class="ml-2 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-semibold flex items-center gap-2 transition duration-200" title="Bật/Tắt chế độ ẩn số">
+                    <svg id="icon-eye-open" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    <svg id="icon-eye-closed" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>
+                    <span id="text-toggle-view">Ẩn số</span>
+                </button>
+            </div>
+        </div>
+
+        <button onclick="generateRandomAngles()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg shadow transition duration-200 flex items-center gap-2 text-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            Tạo góc mới
+        </button>
+    </div>
+
+    <script>
+        let anglesData = [];
+        let isHiddenMode = false; // Trạng thái ẩn số đo
+
+        // ==========================================
+        // 1. VẼ GÓC BẤT KỲ ĐỂ DEMO
+        // ==========================================
+        function polarToCartesian(centerX, centerY, radius, angleInDegrees) {
+            var angleInRadians = (angleInDegrees) * Math.PI / 180.0;
+            return {
+                x: centerX + (radius * Math.cos(angleInRadians)),
+                y: centerY - (radius * Math.sin(angleInRadians))
+            };
+        }
+
+        function getAngleSVG(angle, tilt, vertex, ray1, ray2) {
+            let cx = 200, cy = 250; 
+            let r = 160; 
+            let rText = 180; 
+            
+            let p1 = polarToCartesian(cx, cy, r, tilt);
+            let p2 = polarToCartesian(cx, cy, r, tilt + angle);
+            
+            let t1 = polarToCartesian(cx, cy, rText, tilt);
+            let t2 = polarToCartesian(cx, cy, rText, tilt + angle);
+
+            return `
+            <svg width="100%" height="100%" viewBox="0 0 400 400" class="overflow-visible">
+                <line x1="${cx}" y1="${cy}" x2="${p1.x}" y2="${p1.y}" stroke="#1e40af" stroke-width="4" stroke-linecap="round"/>
+                <line x1="${cx}" y1="${cy}" x2="${p2.x}" y2="${p2.y}" stroke="#1e40af" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="${cx}" cy="${cy}" r="6" fill="#ef4444" />
+                <text x="${cx - 20}" y="${cy + 25}" font-style="italic" font-weight="bold" font-size="28" fill="#1f2937">${vertex}</text>
+                <text x="${t1.x - 10}" y="${t1.y + 10}" font-style="italic" font-weight="bold" font-size="28" fill="#1f2937">${ray1}</text>
+                <text x="${t2.x - 10}" y="${t2.y + 10}" font-style="italic" font-weight="bold" font-size="28" fill="#1f2937">${ray2}</text>
+            </svg>
+            `;
+        }
+
+        function generateRandomAngles() {
+            // Góc 0: xOy (Góc bất kỳ từ 30 đến 170 độ)
+            let val0 = Math.floor(Math.random() * 29 + 6) * 5; 
+            let tilt0 = Math.floor(Math.random() * 75) - 30; 
+            anglesData = [];
+            anglesData[0] = { val: val0, tilt: tilt0 };
+            document.getElementById('angle-0-container').innerHTML = getAngleSVG(val0, tilt0, "O", "x", "y");
+
+            checkMeasurement(); // Reset kết quả
+        }
+
+        // ==========================================
+        // 2. TẠO HÌNH THƯỚC ĐO GÓC
+        // ==========================================
+        function createProtractorSVG() {
+            let svgHTML = `<svg width="500" height="250" viewBox="0 0 500 250" style="drop-shadow: 0 15px 25px rgba(0,0,0,0.4);">
+                <path d="M 10 250 A 240 240 0 0 1 490 250 Z" fill="rgba(224, 242, 254, 0.65)" stroke="#0ea5e9" stroke-width="3"/>
+                <line x1="10" y1="250" x2="490" y2="250" stroke="#0ea5e9" stroke-width="3"/>
+                <circle cx="250" cy="250" r="8" fill="none" stroke="red" stroke-width="2.5" />
+                <circle cx="250" cy="250" r="2.5" fill="red" />
+                <line x1="250" y1="230" x2="250" y2="250" stroke="red" stroke-width="2"/>
+                <line x1="230" y1="250" x2="270" y2="250" stroke="red" stroke-width="2"/>
+                <path d="M 35 250 A 215 215 0 0 1 465 250" fill="none" stroke="#334155" stroke-width="1.5"/>
+            `;
+
+            for (let i = 0; i <= 180; i++) {
+                let rad = i * Math.PI / 180;
+                let isMajor = i % 10 === 0;
+                let isFiver = i % 5 === 0 && !isMajor;
+
+                let rOuter1 = 240, rOuter2 = isMajor ? 220 : (isFiver ? 230 : 234);
+                let x1 = 250 + rOuter1 * Math.cos(rad), y1 = 250 - rOuter1 * Math.sin(rad);
+                let x2 = 250 + rOuter2 * Math.cos(rad), y2 = 250 - rOuter2 * Math.sin(rad);
+                svgHTML += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1e293b" stroke-width="${isMajor ? 2 : 1.2}"/>`;
+
+                if (isMajor || isFiver) {
+                    let rInner1 = 150, rInner2 = isMajor ? 170 : 160;
+                    let ix1 = 250 + rInner1 * Math.cos(rad), iy1 = 250 - rInner1 * Math.sin(rad);
+                    let ix2 = 250 + rInner2 * Math.cos(rad), iy2 = 250 - rInner2 * Math.sin(rad);
+                    svgHTML += `<line x1="${ix1}" y1="${iy1}" x2="${ix2}" y2="${iy2}" stroke="#1e293b" stroke-width="${isMajor ? 2 : 1.2}"/>`;
+                }
+
+                if (isMajor) {
+                    let rTextOuter = 205;
+                    let txOuter = 250 + rTextOuter * Math.cos(rad), tyOuter = 250 - rTextOuter * Math.sin(rad);
+                    svgHTML += `<text x="${txOuter}" y="${tyOuter}" fill="#0f172a" font-size="16" font-weight="bold" text-anchor="middle" dominant-baseline="middle" transform="rotate(${90 - i}, ${txOuter}, ${tyOuter})">${180 - i}</text>`;
+
+                    let rTextInner = 185;
+                    let txInner = 250 + rTextInner * Math.cos(rad), tyInner = 250 - rTextInner * Math.sin(rad);
+                    svgHTML += `<text x="${txInner}" y="${tyInner}" fill="#b91c1c" font-size="16" font-weight="bold" text-anchor="middle" dominant-baseline="middle" transform="rotate(${90 - i}, ${txInner}, ${tyInner})">${i}</text>`;
+                }
+            }
+            svgHTML += `</svg>`;
+            document.getElementById('protractor-body').innerHTML = svgHTML;
+        }
+        createProtractorSVG();
+
+        // ==========================================
+        // 3. THUẬT TOÁN TỰ ĐỘNG NHẬN DIỆN ĐO GÓC
+        // ==========================================
+        function diff360(a, b) {
+            let diff = Math.abs(a - b) % 360;
+            return Math.min(diff, 360 - diff);
+        }
+
+        function toggleViewMode() {
+            isHiddenMode = !isHiddenMode;
+            const textEl = document.getElementById('text-toggle-view');
+            const iconOpen = document.getElementById('icon-eye-open');
+            const iconClosed = document.getElementById('icon-eye-closed');
+            const btn = document.getElementById('btn-toggle-view');
+
+            if (isHiddenMode) {
+                textEl.innerText = 'Hiện số';
+                iconOpen.classList.add('hidden');
+                iconClosed.classList.remove('hidden');
+                btn.classList.replace('bg-slate-200', 'bg-orange-200');
+                btn.classList.replace('hover:bg-slate-300', 'hover:bg-orange-300');
+                btn.classList.replace('text-slate-700', 'text-orange-800');
+            } else {
+                textEl.innerText = 'Ẩn số';
+                iconClosed.classList.add('hidden');
+                iconOpen.classList.remove('hidden');
+                btn.classList.replace('bg-orange-200', 'bg-slate-200');
+                btn.classList.replace('hover:bg-orange-300', 'hover:bg-slate-300');
+                btn.classList.replace('text-orange-800', 'text-slate-700');
+            }
+            checkMeasurement(); // Cập nhật lại giao diện ngay lập tức
+        }
+
+        function checkMeasurement() {
+            const dragRect = dragContainer.getBoundingClientRect();
+            const workspaceRect = workspace.getBoundingClientRect();
+            
+            // Tâm của thước đo góc (tọa độ tuyệt đối)
+            const protCenterX = dragRect.left + 250; 
+            const protCenterY = dragRect.top + 250;  
+            let R = currentRotation;
+
+            anglesData.forEach((angle, index) => {
+                const container = document.getElementById(`angle-${index}-container`);
+                if (!container) return;
+                
+                const rect = container.getBoundingClientRect();
+                
+                // Tâm của góc (đỉnh O hoặc đỉnh A)
+                const vx = rect.left + 200; 
+                const vy = rect.top + 250;
+
+                // 1. Kiểm tra khoảng cách: Tâm thước có đặt đúng đỉnh góc không?
+                const dist = Math.hypot(protCenterX - vx, protCenterY - vy);
+                
+                let isAligned = false;
+                
+                // Sai số cho phép khi đặt tâm thước: 35px
+                if (dist < 35) {
+                    // 2. Kiểm tra góc xoay: Cạnh thước có trùng với 1 trong 2 tia không?
+                    const A1 = angle.tilt; 
+                    const A2 = angle.tilt + angle.val;
+                    
+                    const R1_target = -A1; 
+                    const R2_target = -A2 - 180;
+
+                    // Sai số cho phép khi xoay thước: 5 độ
+                    if (diff360(R, R1_target) <= 5 || diff360(R, R2_target) <= 5) {
+                        isAligned = true;
+                    }
+                }
+
+                // Cập nhật giao diện Ô kết quả
+                const resEl = document.getElementById(`result-${index}`);
+                if (isAligned) {
+                    // Nếu đo đúng, xét xem có đang bật chế độ ẩn số không
+                    resEl.innerText = isHiddenMode ? "✔️" : angle.val + "°";
+                    resEl.classList.add('result-active');
+                    resEl.classList.remove('text-gray-400', 'bg-gray-50', 'border-gray-300');
+                } else {
+                    resEl.innerText = "?";
+                    resEl.classList.remove('result-active');
+                    resEl.classList.add('text-gray-400', 'bg-gray-50', 'border-gray-300');
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. LOGIC KÉO THẢ VÀ XOAY
+        // ==========================================
+        const dragContainer = document.getElementById('drag-container');
+        const rotateContainer = document.getElementById('rotate-container');
+        const protractorBody = document.getElementById('protractor-body');
+        const rotateHandle = document.getElementById('rotate-handle');
+        const workspace = document.getElementById('workspace');
+
+        let isDragging = false;
+        let isRotating = false;
+        let startX, startY, initialLeft = 0, initialTop = 0;
+        let currentRotation = 0, rotationOffset = 0;
+
+        function getClientX(e) { return e.touches ? e.touches[0].clientX : e.clientX; }
+        function getClientY(e) { return e.touches ? e.touches[0].clientY : e.clientY; }
+
+        function startDrag(e) {
+            if(e.target.closest('#rotate-handle')) return; 
+            e.preventDefault();
+            isDragging = true;
+            startX = getClientX(e); startY = getClientY(e);
+            
+            let rect = dragContainer.getBoundingClientRect();
+            let parentRect = workspace.getBoundingClientRect();
+            initialLeft = rect.left - parentRect.left;
+            initialTop = rect.top - parentRect.top;
+
+            dragContainer.style.transform = 'none'; 
+            dragContainer.style.left = initialLeft + 'px';
+            dragContainer.style.top = initialTop + 'px';
+            
+            rotateContainer.style.cursor = 'grabbing';
+            protractorBody.style.cursor = 'grabbing';
+        }
+
+        function startRotate(e) {
+            e.preventDefault();
+            isRotating = true;
+            rotateHandle.style.cursor = 'grabbing';
+
+            const dragRect = dragContainer.getBoundingClientRect();
+            const centerX = dragRect.left + 250; 
+            const centerY = dragRect.top + 250;  
+            const mouseX = getClientX(e);
+            const mouseY = getClientY(e);
+
+            const startAngle = Math.atan2(mouseY - centerY, mouseX - centerX) * 180 / Math.PI;
+            rotationOffset = currentRotation - startAngle;
+        }
+
+        function onMove(e) {
+            if (isDragging) {
+                e.preventDefault();
+                const dx = getClientX(e) - startX;
+                const dy = getClientY(e) - startY;
+                
+                let newLeft = initialLeft + dx;
+                let newTop = initialTop + dy;
+                
+                const minTop = 60; 
+                const maxTop = workspace.clientHeight - 50; 
+                const minLeft = -200; 
+                const maxLeft = workspace.clientWidth - 300; 
+                
+                if (newTop < minTop) newTop = minTop;
+                if (newTop > maxTop) newTop = maxTop;
+                if (newLeft < minLeft) newLeft = minLeft;
+                if (newLeft > maxLeft) newLeft = maxLeft;
+
+                dragContainer.style.left = newLeft + 'px';
+                dragContainer.style.top = newTop + 'px';
+                
+                checkMeasurement(); // Kiểm tra liên tục khi đang kéo
+
+            } else if (isRotating) {
+                e.preventDefault();
+                const dragRect = dragContainer.getBoundingClientRect();
+                const centerX = dragRect.left + 250;
+                const centerY = dragRect.top + 250;
+                const mouseX = getClientX(e);
+                const mouseY = getClientY(e);
+
+                const currentAngle = Math.atan2(mouseY - centerY, mouseX - centerX) * 180 / Math.PI;
+                currentRotation = currentAngle + rotationOffset;
+                rotateContainer.style.transform = `rotate(${currentRotation}deg)`;
+                
+                checkMeasurement(); // Kiểm tra liên tục khi đang xoay
+            }
+        }
+
+        function endInteractions() {
+            isDragging = false;
+            isRotating = false;
+            rotateContainer.style.cursor = 'grab';
+            protractorBody.style.cursor = 'grab';
+            rotateHandle.style.cursor = 'grab';
+            
+            checkMeasurement(); // Chốt kiểm tra lần cuối khi thả tay
+        }
+
+        protractorBody.addEventListener('mousedown', startDrag);
+        protractorBody.addEventListener('touchstart', startDrag, {passive: false});
+
+        rotateHandle.addEventListener('mousedown', startRotate);
+        rotateHandle.addEventListener('touchstart', startRotate, {passive: false});
+
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('touchmove', onMove, {passive: false});
+
+        document.addEventListener('mouseup', endInteractions);
+        document.addEventListener('touchend', endInteractions);
+
+        // Khởi tạo góc đầu tiên khi load trang
+        generateRandomAngles();
+
+    </script>
+</body>
+</html>
